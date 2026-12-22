@@ -414,7 +414,7 @@ html{scrollbar-gutter:stable}
   <header class="top">
     <div class="top-in">
       <div class="brand"><button class="back" id="backbtn" data-act="rooms" aria-label="방 목록" hidden>‹</button><span class="logo" id="logo"></span><span class="wm"><b>PlanMate</b><i>플랜메이트</i></span></div>
-      
+      <button class="mebtn" id="mebtn" data-act="account" aria-label="로그아웃" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c0-4.6 3.7-7.4 8.2-7.4s8.2 2.8 8.2 7.4z"/></svg></button>
     </div>
     </header>
   <main id="app"><div class="empty">불러오는 중</div></main>
@@ -426,6 +426,7 @@ html{scrollbar-gutter:stable}
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="avfile" accept="image/*" hidden>
 
+<style>.mebtn{margin-left:auto;flex:none;width:36px;height:36px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:10px;color:var(--muted)}.mebtn[hidden]{display:none}.mebtn:active{background:var(--line)}</style>
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
@@ -948,6 +949,7 @@ html{scrollbar-gutter:stable}
     { const first = (location.hash === '#welcome' || location.hash === '#tour' || (S.ready && !S.me) || (S.loaded && S.me && !S.mine.profile)) && S.wiz.step === 0; const br = document.querySelector('.brand'); if (br) { br.style.transition = 'opacity .4s'; br.style.opacity = first ? '0' : '1'; } }
     $('#backbtn').hidden = !(S.ready && S.cur && S.mine.profile && location.hash !== '#welcome');
     $('#tabbar').hidden = !room;
+    $('#mebtn').hidden = !(S.ready && S.me && S.mine.profile && !S.cur && location.hash !== '#welcome');
     $('#tabs').innerHTML = TABS.map(([k, l]) =>
       `<button data-act="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
     $('#fab').hidden = true;
@@ -980,9 +982,10 @@ html{scrollbar-gutter:stable}
       <h1 class="wh">
         <span class="ln"><span class="w wm" ${d(.55)}><b>PlanMate</b><i>플랜메이트</i></span></span>
       </h1>
-      ${!S.me ? `<div class="wform" ${d(1.4)}>
+      ${!S.me && W.auth !== 'recover' ? `<div class="wform" ${d(1.4)}>
         <button class="btn gbtn" data-act="authGoogle"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.4 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>구글로 시작하기</button>
         <button class="btn line" data-act="authGuest">로그인 없이 시작</button>
+        <button class="linkbtn" data-act="authRecover">복구 코드로 불러오기</button>
       </div>` : W.auth === 'recover' ? `<div class="wform" ${d(0)}>
         <input class="in" id="rCode" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" aria-label="복구 코드">
         <div class="btns"><button class="btn line" data-act="authBack">이전</button><button class="btn" data-act="recGo">불러오기</button></div>
@@ -1004,7 +1007,7 @@ html{scrollbar-gutter:stable}
   function wiz2() {
     const W = S.wiz, m = +S.ym.slice(5);
     return `<section class="card wiz"><div class="step">3 / 3</div>
-      <h2 style="margin-bottom:18px">${m}월 목표 지출</h2>
+      <h2 style="margin-bottom:18px">이번 달 목표 지출</h2>
       <div class="bigin"><input id="wGoal" inputmode="numeric" value="${W.goal || ''}" placeholder="400,000" autocomplete="off" aria-label="목표 지출"><span>원</span></div>
       <div class="hint" id="wHint" style="margin-top:6px">${W.goal ? korWon(+W.goal) : ""}</div>
       <div class="btns" style="margin-top:12px"><button class="btn line" data-act="wizBack">이전</button><button class="btn" data-act="wizDone">시작하기</button></div>
@@ -1252,7 +1255,7 @@ html{scrollbar-gutter:stable}
         <button class="myname" data-act="editProf">${esc(mp.nick || '')}${svgI('<path d="M9 5l7 7-7 7"/>', 16)}</button></div>
       <div class="mymenu">${menu.map(([k, l, ic]) => `<button data-act="myMenu" data-v="${k}" aria-expanded="${open === k}">${svgI(ic, 26)}<span>${l}</span></button>`).join('')}</div>
       ${panel}
-      <div class="mylist">${WEB.auth.currentUser && WEB.auth.currentUser.isAnonymous ? row('linkGoogle', 'Google 계정 연결') : ''}${row('leaveRoom', '이 방 나가기')}</div>`;
+      <div class="mylist">${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('leaveRoom', '이 방 나가기')}</div>`;
   }
   function updateSum() {
     const el = $('#sumnote'); if (!el) return;
@@ -1382,19 +1385,36 @@ html{scrollbar-gutter:stable}
     if (P) updProfile({ recCode: c });
     return c;
   }
-  function showMyCode() {
-    S.recCode = myCode(); S.dlg = () => {};
+  const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return [...crypto.getRandomValues(new Uint8Array(16))].map(n => A[n % A.length]).join('').match(/.{4}/g).join('-'); };
+  async function keepCode() {
+    const P = S.mine.profile; let code = P && P.recCode;
+    if (!code) { code = newCode(); await updProfile({ recCode: code }); }
+    try { await WEB.saveCode(code); return code; } catch (e) { toast(WEB.message(e) || '코드를 저장하지 못했어요'); return null; }
+  }
+  function showMyCode(code) {
+    S.recCode = code; S.dlg = () => {};
     $('#dlg').innerHTML = `<div class="dlgscrim" data-act="dlgNo"><div class="dlg" role="dialog" aria-label="내 코드"><p>내 코드</p>
       <div class="codebox" style="text-align:center;margin-bottom:14px;font-size:17px;letter-spacing:.03em;white-space:nowrap">${S.recCode}</div>
       <div class="btns"><button class="btn line" data-act="dlgNo">닫기</button><button class="btn" data-act="recCopy">코드 복사</button></div></div></div>`;
   }
-  function askRecovery() {
-    S.recCode = myCode();
+  function askRecovery(code) {
+    S.recCode = code || myCode();
     $('#dlg').innerHTML = `<div class="dlgscrim"><div class="dlg" role="alertdialog" aria-label="복구 코드"><p>복구 코드를 저장해 두세요</p>
       <div class="note" style="margin:-10px 0 14px;line-height:1.6">폰을 바꾸거나 앱을 지우면<br>기록이 사라질 수 있어요</div>
       <div class="note" style="margin:-4px 0 14px;line-height:1.6">처음 화면의 <b>복구 코드로 불러오기</b>에<br>이 코드를 입력하면 되찾을 수 있어요</div>
       <div class="codebox" style="text-align:center;margin-bottom:14px;font-size:17px;letter-spacing:.03em;white-space:nowrap">${S.recCode}</div>
       <div class="btns"><button class="btn line" data-act="recCopy">코드 복사</button><button class="btn" data-act="recDone">저장했어요</button></div></div></div>`;
+  }
+  async function askLogout() {
+    let code = null;
+    if (!WEB.hasGoogle()) { code = await keepCode(); if (!code) return; }
+    S.recCode = code; S.dlg = () => {};
+    $('#dlg').innerHTML = `<div class="dlgscrim" data-act="dlgNo"><div class="dlg" role="alertdialog" aria-label="로그아웃"><p>로그아웃할까요?</p>
+      ${code ? `<div class="note" style="margin:-10px 0 14px">다시 들어올 때 이 코드가 필요해요</div>
+      <div class="codebox" style="text-align:center;margin-bottom:8px;font-size:17px;letter-spacing:.03em;white-space:nowrap">${code}</div>
+      <button class="btn ghost wide" data-act="recCopy" style="margin-bottom:8px">코드 복사</button>` : ''}
+      <div class="btns"><button class="btn line" data-act="dlgNo">취소</button><button class="btn" data-act="logout">로그아웃</button></div></div></div>`;
   }
   function closeDlg() { S.dlg = null; $('#dlg').innerHTML = ''; }
   function monthPicker(y) {
@@ -1522,12 +1542,14 @@ html{scrollbar-gutter:stable}
   async function wizDone() {
     const W = S.wiz, nick = (W.nick || '').trim() || S.myName || '나', goal = num($('#wGoal'));
     const prof = { nick, color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now() };
+    const code = WEB.hasGoogle() ? null : newCode(); if (code) prof.recCode = code;
     if (W.avatar) prof.avatar = W.avatar;
     try {
       const base = `data/users/${S.me}`;
       if (goal) await S.db.doc(`${base}/m_${todayStr().slice(0, 7)}`).set({ goal, weeks: [0,0,0,0,0,0] });
       await S.db.doc(`${base}/profile`).set(prof);
-    } catch (e) { wfail(e); }
+    } catch (e) { wfail(e); return; }
+    if (code) try { await WEB.saveCode(code); askRecovery(code); } catch (e) { toast(WEB.message(e) || '코드를 저장하지 못했어요'); }
   }
 
   /* 프로필 사진 */
@@ -1643,15 +1665,19 @@ html{scrollbar-gutter:stable}
       case 'wiz0': { if (location.hash === '#welcome') { location.hash = ''; S.lastHtml = ''; toast('미리보기가 끝났어요'); schedule(); break; }
         S.wiz.nick = ($('#wNick').value || '').trim(); if (!S.wiz.nick) { toast('이름을 입력해주세요'); break; } S.wiz.step = 1; window.scrollTo(0, 0); schedule(); break; }
       case 'recCopy': try { navigator.clipboard.writeText(S.recCode).then(() => toast('복구 코드를 복사했어요'), () => toast('코드를 길게 눌러 복사해주세요')); } catch (e) { toast('코드를 길게 눌러 복사해주세요'); } break;
-      case 'myCode': showMyCode(); break;
+      case 'myCode': keepCode().then(c => c && showMyCode(c)); break;
       case 'recDone': closeDlg(); break;
       case 'authGoogle': signIn('google'); break;
       case 'linkGoogle': linkGoogle(); break;
+      case 'account': askLogout(); break;
+      case 'logout': WEB.logout().then(() => location.reload()); break;
       case 'wizOut': if (!S.mine.profile) WEB.leave().then(() => location.reload()); break;
       case 'useGoogle': closeDlg(); WEB.useCredential(S.pendingCred).then(() => location.reload()).catch(e => toast(WEB.message(e))); break;
       case 'authRecover': S.wiz.auth = 'recover'; schedule(); setTimeout(() => { const i = $('#rCode'); i && i.focus(); }, 120); break;
       case 'authBack': S.wiz.auth = null; schedule(); break;
-      case 'recGo': { const c = ($('#rCode').value || '').replace(/-/g, ''); if (c.length < 16) { toast('복구 코드 16자리를 입력해주세요'); break; } toast('복구 기능은 서버 연결 후 사용할 수 있어요'); break; }
+      case 'recGo': { const c = ($('#rCode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 16) { toast('복구 코드 16자리를 입력해주세요'); break; }
+        if (S.signing) break; S.signing = true;
+        WEB.codeLogin(c).then(() => location.reload()).catch(e => { S.signing = false; const m = WEB.message(e); if (m) toast(m); }); break; }
       case 'authGuest': signIn('guest'); break;
       case 'wiz1': S.wiz.step = 2; window.scrollTo(0, 0); schedule(); break;
       case 'wizBack': if (S.wiz.step === 2) S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.step = Math.max(0, S.wiz.step - 1); schedule(); break;

@@ -80,8 +80,7 @@ rep("    const r = await roomOf(code), others = []; let size = 2;\n","""    cons
 """)
 
 # 첫 화면 로그인
-rep("${(location.hash === '#tour' || location.hash === '#welcome') && !W.auth ? `","${!S.me ? `")
-rep('\n        <button class="linkbtn" data-act="authRecover">복구 코드로 불러오기</button>','')
+rep("${(location.hash === '#tour' || location.hash === '#welcome') && !W.auth ? `","${!S.me && W.auth !== 'recover' ? `")
 rep('<button class="btn line" data-act="authGuest">','<button class="btn line" data-act="authGuest">')
 a=body.index("      case 'authGoogle':"); b=body.index('\n',a)
 body=body[:a]+"""      case 'authGoogle': signIn('google'); break;
@@ -91,8 +90,8 @@ rep("case 'authGuest': S.wiz.auth = 'guest'; schedule(); break;","case 'authGues
 a=body.index("if (!S.db || !S.me) return `"); b=body.index('\n',a)
 body=body[:a]+"if (!S.me) return wiz0();"+body[b:]
 rep("(location.hash === '#welcome' || location.hash === '#tour' || (S.loaded && S.me && !S.mine.profile))","(location.hash === '#welcome' || location.hash === '#tour' || (S.ready && !S.me) || (S.loaded && S.me && !S.mine.profile))",2)
-# 내 코드 → Google 계정 연결
-rep("${row('myCode', '내 코드 확인하기')}","${WEB.auth.currentUser && WEB.auth.currentUser.isAnonymous ? row('linkGoogle', 'Google 계정 연결') : ''}")
+# 내 코드 + Google 계정 연결 (Google 로그인이 아닌 사용자)
+rep("${row('myCode', '내 코드 확인하기')}","${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}")
 # 공유 버튼: 폰의 공유창
 cut('  function wireShare() {','  /* ---------- 달력 ---------- */',"""  function wireShare() {
     if (!navigator.share) return;
@@ -105,6 +104,49 @@ cut('  function wireShare() {','  /* ---------- 달력 ---------- */',"""  funct
 # 이름 입력 화면의 이전 버튼
 rep('<button class="btn wide" data-act="wiz0">다음</button>', "${S.me ? '<div class=\"btns\"><button class=\"btn line\" data-act=\"wizOut\">이전</button><button class=\"btn\" data-act=\"wiz0\">다음</button></div>' : '<button class=\"btn wide\" data-act=\"wiz0\">다음</button>'}")
 rep("      case 'linkGoogle': linkGoogle(); break;", "      case 'linkGoogle': linkGoogle(); break;\n      case 'wizOut': if (!S.mine.profile) WEB.leave().then(() => location.reload()); break;")
+
+# 가입 단계 목표 문구
+rep('<h2 style="margin-bottom:18px">${m}월 목표 지출</h2>', '<h2 style="margin-bottom:18px">이번 달 목표 지출</h2>')
+
+# 복구 코드 저장·불러오기
+rep("  function showMyCode() {\n    S.recCode = myCode();", """  const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return [...crypto.getRandomValues(new Uint8Array(16))].map(n => A[n % A.length]).join('').match(/.{4}/g).join('-'); };
+  async function keepCode() {
+    const P = S.mine.profile; let code = P && P.recCode;
+    if (!code) { code = newCode(); await updProfile({ recCode: code }); }
+    try { await WEB.saveCode(code); return code; } catch (e) { toast(WEB.message(e) || '코드를 저장하지 못했어요'); return null; }
+  }
+  function showMyCode(code) {
+    S.recCode = code;""")
+rep("  function askRecovery() {\n    S.recCode = myCode();", "  function askRecovery(code) {\n    S.recCode = code || myCode();")
+rep("case 'myCode': showMyCode(); break;", "case 'myCode': keepCode().then(c => c && showMyCode(c)); break;")
+a=body.index("      case 'recGo':"); b=body.index('\n',a)
+body=body[:a]+"""      case 'recGo': { const c = ($('#rCode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 16) { toast('복구 코드 16자리를 입력해주세요'); break; }
+        if (S.signing) break; S.signing = true;
+        WEB.codeLogin(c).then(() => location.reload()).catch(e => { S.signing = false; const m = WEB.message(e); if (m) toast(m); }); break; }"""+body[b:]
+rep("    const prof = { nick, color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now() };",
+    "    const prof = { nick, color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now() };\n    const code = WEB.hasGoogle() ? null : newCode(); if (code) prof.recCode = code;")
+rep("      await S.db.doc(`${base}/profile`).set(prof);\n    } catch (e) { wfail(e); }",
+    "      await S.db.doc(`${base}/profile`).set(prof);\n    } catch (e) { wfail(e); return; }\n    if (code) try { await WEB.saveCode(code); askRecovery(code); } catch (e) { toast(WEB.message(e) || '코드를 저장하지 못했어요'); }")
+
+# 방 목록 오른쪽 위: 로그아웃
+rep("\n      \n    </div>\n    </header>", """
+      <button class="mebtn" id="mebtn" data-act="account" aria-label="로그아웃" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c0-4.6 3.7-7.4 8.2-7.4s8.2 2.8 8.2 7.4z"/></svg></button>
+    </div>
+    </header>""")
+rep("    $('#tabbar').hidden = !room;\n", "    $('#tabbar').hidden = !room;\n    $('#mebtn').hidden = !(S.ready && S.me && S.mine.profile && !S.cur && location.hash !== '#welcome');\n")
+rep("  function closeDlg() {", """  async function askLogout() {
+    let code = null;
+    if (!WEB.hasGoogle()) { code = await keepCode(); if (!code) return; }
+    S.recCode = code; S.dlg = () => {};
+    $('#dlg').innerHTML = `<div class="dlgscrim" data-act="dlgNo"><div class="dlg" role="alertdialog" aria-label="로그아웃"><p>로그아웃할까요?</p>
+      ${code ? `<div class="note" style="margin:-10px 0 14px">다시 들어올 때 이 코드가 필요해요</div>
+      <div class="codebox" style="text-align:center;margin-bottom:8px;font-size:17px;letter-spacing:.03em;white-space:nowrap">${code}</div>
+      <button class="btn ghost wide" data-act="recCopy" style="margin-bottom:8px">코드 복사</button>` : ''}
+      <div class="btns"><button class="btn line" data-act="dlgNo">취소</button><button class="btn" data-act="logout">로그아웃</button></div></div></div>`;
+  }
+  function closeDlg() {""")
+rep("      case 'linkGoogle': linkGoogle(); break;", "      case 'linkGoogle': linkGoogle(); break;\n      case 'account': askLogout(); break;\n      case 'logout': WEB.logout().then(() => location.reload()); break;")
 
 head='''<!doctype html>
 <html lang="ko">
@@ -130,6 +172,7 @@ libs='''<script src="vendor/firebase-app-compat.js"></script>
 <script src="adapter.js"></script>
 '''
 tail="<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});</script>\n</body>\n</html>\n"
-open('site/index.html','w',encoding='utf-8').write(head+body[:i]+libs+body[i:]+tail)
+css='<style>.mebtn{margin-left:auto;flex:none;width:36px;height:36px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:10px;color:var(--muted)}.mebtn[hidden]{display:none}.mebtn:active{background:var(--line)}</style>\n'
+open('site/index.html','w',encoding='utf-8').write(head+body[:i]+css+libs+body[i:]+tail)
 import shutil
 shutil.copy('src/adapter.js','site/adapter.js')
