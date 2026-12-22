@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 내 기록: 본인만 읽고 쓰기
+    match /data/users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 방: 초대 코드로만 알 수 있는 주소. 내용은 코드로 암호화되어 저장
+    match /rooms/{rid}/docs/{docId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && docId.split('~')[0] == request.auth.uid
+        && request.resource.data.ct is string
+        && request.resource.data.ct.size() < 400000;
+      allow delete: if request.auth != null && docId.split('~')[0] == request.auth.uid;
+    }
+  }
+}
