@@ -441,7 +441,8 @@ html{scrollbar-gutter:stable}
 .eftog{display:flex;width:100%;justify-content:space-between;align-items:center;font-weight:700;padding:0;text-align:left}.eftog svg{transition:transform .2s}.eftog[aria-expanded="true"] svg{transform:rotate(180deg)}.eftog+.efine{margin-top:12px}
 .cat .n small{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted)}.es{display:grid;grid-template-columns:52px minmax(0,1fr) 40px 28px;gap:8px;align-items:center;margin-top:6px;font-size:12px}.es .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.es .bar{height:8px;margin:0}.es .bar>i{display:block;height:100%}.es .v{text-align:right}.es .c{text-align:right;color:var(--muted)}.es .c.ok{color:var(--accent);font-weight:700}
 .efr.wait{color:var(--muted);font-size:13px}.efines>.efine:first-child{border-top:0}
-.eft .sum{margin-left:auto;font-size:13px;color:var(--accent)}.efr .pay{flex:none;width:72px;text-align:center;font:inherit;font-size:12px;font-weight:600;padding:5px 0;border-radius:8px;border:1px solid var(--line);color:var(--muted);background:var(--surface)}button.pay{border-color:var(--accent);color:var(--accent)}.efr .pay[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
+.eft .sum{margin-left:auto;font-size:13px;color:var(--accent)}.efr .pay{flex:none;width:72px;text-align:center;font:inherit;font-size:12px;font-weight:600;padding:5px 0;border-radius:8px;border:1px solid var(--line);color:var(--muted);background:var(--surface)}.efr .pay[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
+.egoal .flab,.field .flab{margin:12px 0 8px;font-size:13px;font-weight:600;color:var(--muted);text-align:center}.egoal .fopts,.field .fopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.egoal .fopts button,.field .fopts button{height:42px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);font-size:14px;font-weight:600}.egoal .fopts button[aria-pressed="true"],.field .fopts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.egoal .in{text-align:center}
 .ecolor{justify-content:center}.ecolor .sw:disabled{opacity:.18}
 .etop{display:flex;align-items:center;justify-content:space-between;gap:12px}.etop .btn{flex:none;width:auto;min-width:120px}.etimer .lab,.etimer .note{color:var(--muted);font-size:12px}#engClock{font-size:32px;font-weight:700}.etimer.on #engClock{color:var(--accent)}.etimer .ememo{margin:12px 0 8px}
 .emon{text-align:center;font-size:15px;font-weight:700;margin:16px 0 10px}.ecal .cal+.cal{margin-top:3px}.ecal .day.out{opacity:.4}
@@ -1756,6 +1757,8 @@ html{scrollbar-gutter:stable}
     return `<div class="emon num">${+ym.slice(0, 4)}년 ${+ym.slice(5)}월</div>
       <section class="card calcard ecal"><div class="dow">${DOWM.map(d => `<span>${d}</span>`).join('')}</div>${rows}</section>`;
   }
+  // 납부 표시는 누른 사람의 문서에 저장하고, 가장 나중에 누른 값을 씀
+  const payMark = k => Object.values(E.members).reduce((best, m) => { const x = (m.marks || {})[k]; return x && x.t > best.t ? x : best; }, { v: false, t: 0 });
   // 한 주의 벌금 내용. 집계 전이면 집계 시각을 보여줌
   function fineBlock(i, ids, col) {
     const [a, b] = ENG.weeks[i], md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, at = new Date(cutoff(i));
@@ -1765,9 +1768,8 @@ html{scrollbar-gutter:stable}
         const days = Object.keys(E.members[u].log || {}).concat(E.members[u].run ? [ymdOf(new Date(E.members[u].run))] : []);
         return { u, n: [...new Set(days)].filter(d => between(d, a, b) && certified(E.members[u], d)).length };
       }).filter(x => x.n < ENG.perWeek);
-      const paid = u => !!(E.members[u].paid || {})[i];
-      const state = u => u === S.me ? `<button class="pay" data-act="engPaid" data-w="${i}" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '납부 기록'}</button>`
-        : `<span class="pay" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '미납'}</span>`;
+      const paid = u => payMark(`${i}:${u}`).v;
+      const state = u => `<button class="pay" data-act="engPaid" data-k="${i}:${u}" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '미납'}</button>`;
       if (late.length) sum = `<b class="sum num">모인 벌금 ${won(late.filter(x => paid(x.u)).length * ENG.fine)}</b>`;
       body = late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b>${state(x.u)}</div>`).join('') : '<div class="efr">벌금 없음</div>';
     }
@@ -1846,7 +1848,7 @@ html{scrollbar-gutter:stable}
     const exam = E.tmpExam || m.exam, taken = ids.filter(u => u !== S.me && E.members[u].c).map(u => col[u]);
     const pick = E.tmpColor || (taken.includes(m.c) ? '' : m.c);
     const md = memoDay(m);
-    const goal = editing ? `<section class="card">
+    const goal = editing ? `<section class="card egoal">
         ${examFields(m, exam)}
         <div class="flab">내 색상</div>
         ${colorField(pick, taken)}
@@ -1916,9 +1918,8 @@ html{scrollbar-gutter:stable}
       case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; schedule(); break;
       case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
       case 'engStatMode': E.stat = t.dataset.v; schedule(); break;
-      case 'engPaid': { const m = myEng(); if (!m) break; const paid = { ...(m.paid || {}) }, w = t.dataset.w;
-        if (paid[w]) delete paid[w]; else paid[w] = Date.now();
-        engSave({ paid }); break; }
+      case 'engPaid': { const m = myEng(); if (!m) break; const k = t.dataset.k, cur = payMark(k);
+        engSave({ marks: { ...(m.marks || {}), [k]: { v: !cur.v, t: Math.max(Date.now(), cur.t + 1) } } }); break; }
       case 'engFine': E.fineOpen = !E.fineOpen; schedule(); break;
       case 'engProfSave': { const m = myEng(), nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
           sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';

@@ -157,6 +157,8 @@
     return `<div class="emon num">${+ym.slice(0, 4)}년 ${+ym.slice(5)}월</div>
       <section class="card calcard ecal"><div class="dow">${DOWM.map(d => `<span>${d}</span>`).join('')}</div>${rows}</section>`;
   }
+  // 납부 표시는 누른 사람의 문서에 저장하고, 가장 나중에 누른 값을 씀
+  const payMark = k => Object.values(E.members).reduce((best, m) => { const x = (m.marks || {})[k]; return x && x.t > best.t ? x : best; }, { v: false, t: 0 });
   // 한 주의 벌금 내용. 집계 전이면 집계 시각을 보여줌
   function fineBlock(i, ids, col) {
     const [a, b] = ENG.weeks[i], md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, at = new Date(cutoff(i));
@@ -166,9 +168,8 @@
         const days = Object.keys(E.members[u].log || {}).concat(E.members[u].run ? [ymdOf(new Date(E.members[u].run))] : []);
         return { u, n: [...new Set(days)].filter(d => between(d, a, b) && certified(E.members[u], d)).length };
       }).filter(x => x.n < ENG.perWeek);
-      const paid = u => !!(E.members[u].paid || {})[i];
-      const state = u => u === S.me ? `<button class="pay" data-act="engPaid" data-w="${i}" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '납부 기록'}</button>`
-        : `<span class="pay" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '미납'}</span>`;
+      const paid = u => payMark(`${i}:${u}`).v;
+      const state = u => `<button class="pay" data-act="engPaid" data-k="${i}:${u}" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '미납'}</button>`;
       if (late.length) sum = `<b class="sum num">모인 벌금 ${won(late.filter(x => paid(x.u)).length * ENG.fine)}</b>`;
       body = late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b>${state(x.u)}</div>`).join('') : '<div class="efr">벌금 없음</div>';
     }
@@ -247,7 +248,7 @@
     const exam = E.tmpExam || m.exam, taken = ids.filter(u => u !== S.me && E.members[u].c).map(u => col[u]);
     const pick = E.tmpColor || (taken.includes(m.c) ? '' : m.c);
     const md = memoDay(m);
-    const goal = editing ? `<section class="card">
+    const goal = editing ? `<section class="card egoal">
         ${examFields(m, exam)}
         <div class="flab">내 색상</div>
         ${colorField(pick, taken)}
@@ -317,9 +318,8 @@
       case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; schedule(); break;
       case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
       case 'engStatMode': E.stat = t.dataset.v; schedule(); break;
-      case 'engPaid': { const m = myEng(); if (!m) break; const paid = { ...(m.paid || {}) }, w = t.dataset.w;
-        if (paid[w]) delete paid[w]; else paid[w] = Date.now();
-        engSave({ paid }); break; }
+      case 'engPaid': { const m = myEng(); if (!m) break; const k = t.dataset.k, cur = payMark(k);
+        engSave({ marks: { ...(m.marks || {}), [k]: { v: !cur.v, t: Math.max(Date.now(), cur.t + 1) } } }); break; }
       case 'engFine': E.fineOpen = !E.fineOpen; schedule(); break;
       case 'engProfSave': { const m = myEng(), nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
           sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
