@@ -6,7 +6,7 @@
     fine: 10000,       // 한 주에 5번을 못 채운 사람
     weeks: [['2027-01-04', '2027-01-10'], ['2027-01-11', '2027-01-17'], ['2027-01-18', '2027-01-24'], ['2027-01-25', '2027-01-31']] };
   const EXAMS = ['토익스피킹', '오픽'];
-  const E = { code: '', room: null, members: {}, ready: false, off: null, joining: false, tmpExam: null, tmpColor: null, draft: null, tmpGoal: null, busy: false, tab: 'cal', fineOpen: false, stat: 'week' };
+  const E = { code: '', room: null, members: {}, ready: false, off: null, joining: false, tmpExam: null, tmpColor: null, draft: null, tmpGoal: null, tmpDay: null, busy: false, tab: 'cal', stat: 'week' };
 
   function engWatch() {
     const code = normCode(S.mine.profile && S.mine.profile.eng);
@@ -127,14 +127,15 @@
   const hmm = s => `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}`;
   const weekText = s => s.weekNo ? `${s.week}/${ENG.perWeek}` : todayStr() < ENG.from ? '1/4 시작' : `${s.count}일`;
   const person = (x, c, px) => avatarOf({ nick: x.nick || '친구', avatar: x.avatar }, c, px);
+  const examDay = x => x.day ? `${+x.day.slice(5, 7)}/${+x.day.slice(8)} 시험` : '';
   function engPanel(ids, col) {
     const x = E.members[S.me], s = engStats(x);
     const others = ids.filter(u => u !== S.me).map(u => { const o = E.members[u], v = engStats(o);
-      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}</span>
+      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}${o.day ? `<small class="num">${examDay(o)}</small>` : ''}</span>
         <span class="tm num ${v.done ? 'ok' : ''}">${v.done ? '✓ ' : ''}${hmm(v.today)}</span><span class="wk num">${weekText(v)}</span></div>`; }).join('');
     return `<section class="card egp ${others ? '' : 'solo'}"><button class="eme" data-act="engEdit">${person(x, col[S.me], 44)}
         <span class="nm">${esc(x.nick || '나')}</span>
-        <span class="gl">${x.exam ? `${esc(x.exam)} ${esc(x.goal)}` : '&nbsp;'}</span>
+        <span class="gl">${x.exam ? `${esc(x.exam)} ${esc(x.goal)}` : '&nbsp;'}</span>${x.day ? `<span class="gl num">${examDay(x)}</span>` : ''}
         <b class="num ${s.done ? 'ok' : ''}">${s.done ? '✓ ' : ''}${hm(s.today)}</b>
         <span class="bar"><i style="width:${Math.min(100, s.week / ENG.perWeek * 100)}%;background:${col[S.me]}"></i></span>
         <span class="wk num">${weekText(s)}</span></button>
@@ -175,12 +176,6 @@
     }
     return `<div class="efine"><div class="eft"><b>${i + 1}주차</b><span class="num">${md(a)} ~ ${md(b)}</span>${sum}</div>${body}</div>`;
   }
-  // 달력 탭: 집계가 끝난 주만, 최근 주부터
-  function engFines(ids, col) {
-    const cards = ENG.weeks.map((w, i) => Date.now() < cutoff(i) ? '' : fineBlock(i, ids, col)).reverse().join('');
-    return `<section class="card efines"><button class="eftog" data-act="engFine" aria-expanded="${E.fineOpen}"><span>벌금 집계 현황</span>${svgI('<path d="M6 9l6 6 6-6"/>', 18)}</button>
-      ${E.fineOpen ? cards || '<div class="efr efine">1/11 0시 5분에 첫 집계</div>' : ''}</section>`;
-  }
   function engDay(ds) {
     const ids = engList(), col = engColors();
     const rows = ids.map(u => { const x = E.members[u], v = daySec(x, ds), memo = (x.memo || {})[ds] || '';
@@ -201,7 +196,9 @@
   const examFields = (m, exam) => `<div class="flab">시험</div>
         <div class="fopts">${EXAMS.map(x => `<button data-act="engExam" data-v="${x}" aria-pressed="${exam === x}">${x}</button>`).join('')}</div>
         <div class="flab">목표 점수</div>
-        <input class="in" id="eGoal" maxlength="10" autocomplete="off" aria-label="목표 점수" placeholder="${exam === '오픽' ? 'IH' : '140'}" value="${esc(E.tmpGoal != null ? E.tmpGoal : m.goal || '')}">`;
+        <input class="in" id="eGoal" maxlength="10" autocomplete="off" aria-label="목표 점수" placeholder="${exam === '오픽' ? 'IH' : '140'}" value="${esc(E.tmpGoal != null ? E.tmpGoal : m.goal || '')}">
+        <div class="flab">시험 날짜</div>
+        <input class="in" type="date" id="eDate" aria-label="시험 날짜" value="${esc(E.tmpDay != null ? E.tmpDay : m.day || '')}">`;
   const colorField = (pick, taken) => `<div class="swatches ecolor" role="group" aria-label="색상">${PALETTE.map(c => `<button class="sw" style="background:${c}" data-act="engColor" data-v="${c}" aria-pressed="${pick === c}" aria-label="색상 ${c}" ${taken.includes(c) ? 'disabled' : ''}></button>`).join('')}</div>`;
   function engMe(m, ids, col) {
     const taken = ids.filter(u => u !== S.me && E.members[u].c).map(u => col[u]), P = S.mine.profile;
@@ -216,7 +213,7 @@
     const row = (act, label) => `<button class="myrow" data-act="${act}"><span>${label}</span>${svgI('<path d="M9 5l7 7-7 7"/>', 18)}</button>`;
     return `<div class="myhead"><div class="myav">${person(m, col[S.me], 96)}</div>
         <button class="myname" data-act="engEdit">${esc(P.nick || '')}${svgI('<path d="M9 5l7 7-7 7"/>', 16)}</button>
-        <div class="note">${m.exam ? `${esc(m.exam)} ${esc(m.goal)}` : ''}</div></div>
+        <div class="note">${m.exam ? `${esc(m.exam)} ${esc(m.goal)}` : ''}${m.day ? ` · ${examDay(m)}` : ''}</div></div>
       <section class="card" style="text-align:center"><div class="flab" style="margin-top:0">초대 코드 · ${ids.length}/${ENG.size}명</div>
         <div class="codebox">${fmtCode(E.code)}</div><button class="btn ghost wide" data-act="engCopy">코드 복사</button></section>
       <div class="mylist">${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('engDel', '이 방 나가기')}</div>`;
@@ -261,7 +258,6 @@
           <button class="btn" data-act="${m.run ? 'engStop' : 'engStart'}">${m.run ? '일시정지' : daySec(m, t) ? '다시 시작' : '공부 시작'}</button></div>
         <div class="ememo"><input class="in" id="eMemo" maxlength="60" autocomplete="off" aria-label="오늘 내가 한 공부" placeholder="${md === t || m.run ? '오늘' : '어제'} 내가 한 공부" value="${esc(E.draft != null ? E.draft : (m.memo || {})[md] || '')}"><button class="btn ghost" data-act="engMemo">저장</button></div>
         <div class="note">1시간 이상 + 공부한 내용을 적으면 인증</div></section>
-      ${engFines(ids, col)}
       ${engCal(ids, col)}`;
   }
 
@@ -327,7 +323,7 @@
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-act]'); if (!t) return;
     switch (t.dataset.act) {
-      case 'rooms': S.engOpen = false; E.tab = 'cal'; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; break;
+      case 'rooms': S.engOpen = false; E.tab = 'cal'; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; break;
       case 'engEnter': if (Date.now() - swipedAt < 400) break; if (t.classList.contains('open')) { t.classList.remove('open'); break; } S.engOpen = true; E.tab = 'cal'; S.editProf = false; window.scrollTo(0, 0); schedule(); break;
       case 'engNew': engNew(); break;
       case 'engJoinOpen': E.joining = true; schedule(); setTimeout(() => { const i = $('#eCode'); i && i.focus(); }, 80); break;
@@ -347,27 +343,27 @@
         if (i) { i.placeholder = t.dataset.v === '오픽' ? 'IH' : '140'; i.value = v; } break; }
       case 'engMemo': { const i = $('#eMemo'), m = myEng(); if (!i || !m) break;
         const text = i.value.trim(); E.draft = null; i.blur(); engSave({ memo: { ...(m.memo || {}), [memoDay(m)]: text } }); toast('저장했어요'); break; }
-      case 'engEdit': E.tab = 'me'; S.editProf = true; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
-      case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; schedule(); break;
-      case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
+      case 'engEdit': E.tab = 'me'; S.editProf = true; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; window.scrollTo(0, 0); schedule(); break;
+      case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; schedule(); break;
+      case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; window.scrollTo(0, 0); schedule(); break;
       case 'engStatMode': E.stat = t.dataset.v; schedule(); break;
       case 'engPaid': { const m = myEng(); if (!m) break; const k = t.dataset.k, cur = payMark(k);
         engSave({ marks: { ...(m.marks || {}), [k]: { v: !cur.v, t: Math.max(Date.now(), cur.t + 1) } } }); break; }
-      case 'engFine': E.fineOpen = !E.fineOpen; schedule(); break;
-      case 'engProfSave': { const m = myEng(), nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
+      case 'engProfSave': { const m = myEng(), day = $('#eDate').value, nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
           sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
         if (!nick) { toast('이름을 입력해주세요'); break; } if (!exam) { toast('시험을 골라주세요'); break; } if (!goal) { toast('목표 점수를 입력해주세요'); break; } if (!c) { toast('색상을 골라주세요'); break; }
         const patch = { nick }; if (S.tmpAv) patch.avatar = S.tmpAv;
-        S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; t.blur();
-        updProfile(patch); engSave({ exam, goal, c }); toast('저장했어요'); break; }
-      case 'engGoal': { const m = myEng(), exam = E.tmpExam || (m && m.exam), goal = ($('#eGoal').value || '').trim(), sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
+        S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; t.blur();
+        updProfile(patch); engSave({ exam, goal, c, day }); toast('저장했어요'); break; }
+      case 'engGoal': { const m = myEng(), day = $('#eDate').value, exam = E.tmpExam || (m && m.exam), goal = ($('#eGoal').value || '').trim(), sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
         if (!exam) { toast('시험을 골라주세요'); break; } if (!goal) { toast('목표 점수를 입력해주세요'); break; }
         if (!c) { toast('색상을 골라주세요'); break; }
-        E.tmpExam = E.tmpColor = E.tmpGoal = null; t.blur(); engSave({ exam, goal, c }); break; }
+        E.tmpExam = E.tmpColor = E.tmpGoal = E.tmpDay = null; t.blur(); engSave({ exam, goal, c, day }); break; }
       case 'engCopy': navigator.clipboard.writeText(fmtCode(E.code)).then(() => toast('초대 코드를 복사했어요'), () => toast('코드를 길게 눌러 복사해주세요')); break;
     }
   });
   document.addEventListener('input', e => { if (e.target.id === 'eCode') e.target.value = fmtCode(e.target.value).slice(0, 19);
     if (e.target.id === 'eMemo') E.draft = e.target.value;
-    if (e.target.id === 'eGoal') E.tmpGoal = e.target.value; });
+    if (e.target.id === 'eGoal') E.tmpGoal = e.target.value;
+    if (e.target.id === 'eDate') E.tmpDay = e.target.value; });
 
