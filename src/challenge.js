@@ -147,15 +147,20 @@
   const hmm = s => `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}`;
   const weekText = s => s.weekNo ? `${s.week}/${ENG.perWeek}` : todayStr() < ENG.from ? '1/4 시작' : `${s.count}일`;
   const person = (x, c, px) => avatarOf({ nick: x.nick || '친구', avatar: x.avatar }, c, px);
-  const examDay = x => x.day ? `${+x.day.slice(5, 7)}/${+x.day.slice(8)} 시험` : '';
+  // 화면에는 토익스피킹을 '토스'로 줄여 표기 (저장 값은 그대로)
+  const examName = v => v === '토익스피킹' ? '토스' : v;
+  const examParts = x => [
+    x.exam ? `<span class="xp"><i class="etag">${esc(examName(x.exam))}</i>${esc(x.goal)}</span>` : '',
+    x.day ? `<span class="xp num"><i class="etag">일정</i>${+x.day.slice(5, 7)}/${+x.day.slice(8)} (${'일월화수목금토'[new Date(x.day + 'T00:00:00').getDay()]})</span>` : ''].filter(Boolean);
+  const examLine = x => `<span class="xline">${examParts(x).join('<span class="xsep">|</span>')}</span>`;
   function engPanel(ids, col) {
     const x = E.members[S.me], s = engStats(x);
     const others = ids.filter(u => u !== S.me).map(u => { const o = E.members[u], v = engStats(o);
-      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}${o.day ? `<small class="num">${examDay(o)}</small>` : ''}</span>
+      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}${examParts(o).join('')}</span>
         <span class="tm num ${v.done ? 'ok' : ''}">${v.done ? '✓ ' : ''}${hmm(v.today)}</span><span class="wk num">${weekText(v)}</span></div>`; }).join('');
     return `<section class="card egp ${others ? '' : 'solo'}"><button class="eme" data-act="engEdit">${person(x, col[S.me], 44)}
         <span class="nm">${esc(x.nick || '나')}</span>
-        <span class="gl">${x.exam ? `${esc(x.exam)} ${esc(x.goal)}` : '&nbsp;'}</span>${x.day ? `<span class="gl num">${examDay(x)}</span>` : ''}
+        ${examLine(x)}
         <b class="num ${s.done ? 'ok' : ''}">${s.done ? '✓ ' : ''}${hm(s.today)}</b>
         <span class="bar"><i style="width:${Math.min(100, s.week / ENG.perWeek * 100)}%;background:${col[S.me]}"></i></span>
         <span class="wk num">${weekText(s)}</span></button>
@@ -214,7 +219,7 @@
       `<button data-act="engTab" data-tab="${k}" ${E.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
   }
   const examFields = (m, exam) => `<div class="flab">시험</div>
-        <div class="fopts">${EXAMS.map(x => `<button data-act="engExam" data-v="${x}" aria-pressed="${exam === x}">${x}</button>`).join('')}</div>
+        <div class="fopts">${EXAMS.map(x => `<button data-act="engExam" data-v="${x}" aria-pressed="${exam === x}">${examName(x)}</button>`).join('')}</div>
         <div class="flab">목표 점수</div>
         <input class="in" id="eGoal" maxlength="10" autocomplete="off" aria-label="목표 점수" placeholder="${exam === '오픽' ? 'IH' : '140'}" value="${esc(E.tmpGoal != null ? E.tmpGoal : m.goal || '')}">
         <div class="flab">시험 날짜</div>
@@ -233,7 +238,7 @@
     const row = (act, label) => `<button class="myrow" data-act="${act}"><span>${label}</span>${svgI('<path d="M9 5l7 7-7 7"/>', 18)}</button>`;
     return `<div class="myhead"><div class="myav">${person(m, col[S.me], 96)}</div>
         <button class="myname" data-act="engEdit">${esc(P.nick || '')}${svgI('<path d="M9 5l7 7-7 7"/>', 16)}</button>
-        <div class="note">${m.exam ? `${esc(m.exam)} ${esc(m.goal)}` : ''}${m.day ? ` · ${examDay(m)}` : ''}</div></div>
+        <div class="note">${examLine(m)}</div></div>
       <section class="card" style="text-align:center"><div class="flab" style="margin-top:0">초대 코드 · ${ids.length}/${ENG.size}명</div>
         <div class="codebox">${fmtCode(E.code)}</div><button class="btn ghost wide" data-act="engCopy">코드 복사</button></section>
       <div class="mylist"><label class="myrow myday"><span>시험 날짜</span><input type="date" id="eDateMe" value="${esc(m.day || '')}"></label>${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('engDel', '이 방 나가기')}</div>`;
