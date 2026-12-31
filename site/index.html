@@ -443,6 +443,7 @@ html{scrollbar-gutter:stable}
 .efr.wait{color:var(--muted);font-size:13px}.efines>.efine:first-child{border-top:0}
 .eft .sum{margin-left:auto;font-size:13px;color:var(--accent)}.efr .pay{flex:none;width:72px;text-align:center;font:inherit;font-size:12px;font-weight:600;padding:5px 0;border-radius:8px;border:1px solid var(--line);color:var(--muted);background:var(--surface)}.efr .pay[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
 .egoal .flab,.field .flab{margin:12px 0 8px;font-size:13px;font-weight:600;color:var(--muted);text-align:center}.egoal .fopts,.field .fopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.egoal .fopts button,.field .fopts button{height:42px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);font-size:14px;font-weight:600}.egoal .fopts button[aria-pressed="true"],.field .fopts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.egoal .in{text-align:center}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.picks button{height:110px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);font-size:18px;font-weight:700}.picks button:active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.wiznew{display:block;margin:16px auto 0}
 .ecolor{justify-content:center}.ecolor .sw:disabled{opacity:.18}
 .etop{display:flex;align-items:center;justify-content:space-between;gap:12px}.etop .btn{flex:none;width:auto;min-width:120px}.etimer .lab,.etimer .note{color:var(--muted);font-size:12px}#engClock{font-size:32px;font-weight:700}.etimer.on #engClock{color:var(--accent)}.etimer .ememo{margin:12px 0 8px}
 .emon{text-align:center;font-size:15px;font-weight:700;margin:16px 0 10px}.ecal .cal+.cal{margin-top:3px}.ecal .day.out{opacity:.4}
@@ -957,7 +958,7 @@ html{scrollbar-gutter:stable}
       const html = body();
       if (html !== S.lastHtml) {
         shareCtls.forEach(c => { try { c.release(); } catch (e) {} }); shareCtls = [];
-        const vk = [S.tab, S.wiz.step, S.cur, S.engOpen, location.hash, S.joining, S.editGoal].join('|');
+        const vk = [S.tab, S.wiz.step, S.wiz.pick, S.cur, S.engOpen, location.hash, S.joining, S.editGoal].join('|');
         $('#app').innerHTML = html; S.lastHtml = html; wireShare();
         if (vk !== S.viewKey) { S.viewKey = vk; const ap = $('#app'); ap.classList.remove('pgin'); void ap.offsetWidth; ap.classList.add('pgin'); }
         if ((location.hash === '#welcome' || location.hash === '#tour' || (S.ready && !S.me) || (S.loaded && S.me && !S.mine.profile)) && S.wiz.step === 0 && !S.wiz.animDone && !S.wiz.animTimer) S.wiz.animTimer = setTimeout(() => { S.wiz.animDone = true; }, 3200);
@@ -1027,7 +1028,7 @@ html{scrollbar-gutter:stable}
         <div class="btns"><button class="btn line" data-act="wizBack">이전</button><button class="btn" data-act="wiz1">다음</button></div>
       </div></section>`;
   }
-  function wiz2() {
+  function wizGoal() {
     const W = S.wiz, m = +S.ym.slice(5);
     return `<section class="card wiz"><div class="step">3 / 3</div>
       <h2 style="margin-bottom:18px">이번 달 목표 지출</h2>
@@ -1870,22 +1871,52 @@ html{scrollbar-gutter:stable}
     if (E.code) return;
     await updProfile({ eng: genCode() }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); schedule();
   }
-  async function engJoin() {
-    const el = $('#eCode'), code = normCode(el && el.value);
-    if (code.length !== 16) { toast('코드 16자리를 확인해주세요'); return; }
-    if (E.busy) return; E.busy = true;
+  // 코드로 들어갈 수 있는 방인지 확인
+  async function engCheck(code) {
+    if (code.length !== 16) { toast('코드 16자리를 확인해주세요'); return false; }
     try {
       const r = await roomOf(code); let others = 0, mine = false;
       for (const x of (await roomDocs(r.rid).get()).docs.map(d => d.data())) {
         if (x.id !== 'eng' || !(await dec(r.key, x))) continue;
         if (x.uid === S.me) mine = true; else others++;
       }
-      if (!others && !mine) toast('이 코드의 챌린지를 찾지 못했어요');
-      else if (!mine && others >= ENG.size) toast(`이미 ${ENG.size}명이 모두 들어온 방이에요`);
-      else { E.joining = false; await updProfile({ eng: code }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); }
-    } catch (e) { toast('인터넷 연결을 확인해주세요'); }
+      if (!others && !mine) { toast('이 코드의 챌린지를 찾지 못했어요'); return false; }
+      if (!mine && others >= ENG.size) { toast(`이미 ${ENG.size}명이 모두 들어온 방이에요`); return false; }
+      return true;
+    } catch (e) { toast('인터넷 연결을 확인해주세요'); return false; }
+  }
+  async function engJoin() {
+    const el = $('#eCode'), code = normCode(el && el.value);
+    if (E.busy) return; E.busy = true;
+    if (await engCheck(code)) { E.joining = false; await updProfile({ eng: code }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); }
     E.busy = false; schedule();
   }
+
+  /* ---------- 가입: 챌린지 선택 ---------- */
+  function wiz2() {
+    if (S.wiz.pick === 'money') return wizGoal();
+    if (S.wiz.pick === 'eng') return `<section class="card wiz"><h2 style="margin-bottom:18px">영어 챌린지</h2>
+      <div class="field"><label for="eCode">초대 코드</label><input class="in codein" id="eCode" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
+      <div class="btns" style="margin-top:12px"><button class="btn line" data-act="wizBack">이전</button><button class="btn" data-act="wizEngJoin">입장</button></div>
+      <button class="linkbtn wiznew" data-act="wizEngNew">챌린지 방 만들기</button></section>`;
+    return `<section class="card wiz"><h2 style="margin-bottom:18px">챌린지 선택</h2>
+      <div class="picks"><button data-act="wizPick" data-v="money">금융</button><button data-act="wizPick" data-v="eng">영어</button></div>
+      <div class="btns" style="margin-top:16px"><button class="btn line" data-act="wizBack">이전</button></div></section>`;
+  }
+  async function wizEng(make) {
+    if (location.hash === '#tour') { toast('체험 모드에서는 입장할 수 없어요'); return; }
+    const el = $('#eCode'), code = make ? genCode() : normCode(el && el.value);
+    if (E.busy) return; E.busy = true;
+    if (make || await engCheck(code)) {
+      if (document.activeElement) document.activeElement.blur();
+      const W = S.wiz, prof = { nick: (W.nick || '').trim() || S.myName || '나', color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now(), eng: code };
+      if (W.avatar) prof.avatar = W.avatar;
+      S.engOpen = true; E.tab = 'cal'; window.scrollTo(0, 0);
+      try { await S.db.doc(`data/users/${S.me}/profile`).set(prof); } catch (e) { S.engOpen = false; wfail(e); }
+    }
+    E.busy = false; schedule();
+  }
+
   function engDel() {
     askTyped('챌린지에서 나갈까요? 내 공부 기록도 지워져요', '삭제할게요', '나가기', async () => {
       const room = E.room; S.engOpen = false; E.tab = 'cal';
@@ -1903,6 +1934,9 @@ html{scrollbar-gutter:stable}
       case 'engJoinOpen': E.joining = true; schedule(); setTimeout(() => { const i = $('#eCode'); i && i.focus(); }, 80); break;
       case 'engJoinClose': E.joining = false; schedule(); break;
       case 'engJoin': engJoin(); break;
+      case 'wizPick': S.wiz.pick = t.dataset.v; window.scrollTo(0, 0); schedule(); break;
+      case 'wizEngJoin': wizEng(false); break;
+      case 'wizEngNew': wizEng(true); break;
       case 'engDel': engDel(); break;
       case 'engDay': engDay(t.dataset.date); break;
       case 'engStart': engStart(); break;
@@ -2043,7 +2077,7 @@ html{scrollbar-gutter:stable}
         WEB.codeLogin(c).then(() => location.reload()).catch(e => { S.signing = false; const m = WEB.message(e); if (m) toast(m); }); break; }
       case 'authGuest': signIn('guest'); break;
       case 'wiz1': S.wiz.step = 2; window.scrollTo(0, 0); schedule(); break;
-      case 'wizBack': if (S.wiz.step === 2) S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.step = Math.max(0, S.wiz.step - 1); schedule(); break;
+      case 'wizBack': if (S.wiz.step === 2 && S.wiz.pick) { if (S.wiz.pick === 'money') S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.pick = ''; schedule(); break; } if (S.wiz.step === 2) S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.step = Math.max(0, S.wiz.step - 1); schedule(); break;
       case 'wizDone': if (location.hash === '#tour') { S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.step = 3; window.scrollTo(0, 0); schedule(); if (S.wiz.auth === 'guest') setTimeout(askRecovery, 450); break; } S.wiz.goal = String(num($('#wGoal')) || ''); wizDone(); break;
       case 'skipInvite': S.inviting = false; if (S.cur) { S.skip[S.cur] = true; saveSkip(); } schedule(); break;
       case 'showInvite': S.inviting = true; if (S.cur) { delete S.skip[S.cur]; saveSkip(); } window.scrollTo(0, 0); schedule(); break;

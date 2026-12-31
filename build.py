@@ -151,11 +151,14 @@ rep("      case 'linkGoogle': linkGoogle(); break;", "      case 'linkGoogle': l
 # 영어 챌린지: 방 목록을 금융/영어로 나눔
 rep('<div class="h">내 방 ${S.rooms.length}/3</div>', '<div class="sech"><h2>금융 챌린지</h2><span class="num">${S.rooms.length}/3</span></div>')
 rep("  function roomsView() {", "  function financeView() {")
+# 가입: 프로필 다음에 챌린지 선택 → 금융은 목표 지출, 영어는 코드 입장
+rep("  function wiz2() {", "  function wizGoal() {")
+rep("case 'wizBack': if (S.wiz.step === 2)", "case 'wizBack': if (S.wiz.step === 2 && S.wiz.pick) { if (S.wiz.pick === 'money') S.wiz.goal = String(num($('#wGoal')) || ''); S.wiz.pick = ''; schedule(); break; } if (S.wiz.step === 2)")
 rep("if (!S.cur) return roomsView();", "if (!S.cur) return S.engOpen ? engView() : roomsView();")
 rep("if (S.rooms.length === 1) {", "if (S.rooms.length === 1 && !(S.mine.profile && S.mine.profile.eng)) {")
 rep("    $('#fab').hidden = true;\n", "    $('#fab').hidden = true;\n    if (S.engOpen) engTabs();\n")
 rep("    await loadRooms();\n", "    await loadRooms();\n    engWatch();\n")
-rep("const vk = [S.tab, S.wiz.step, S.cur,", "const vk = [S.tab, S.wiz.step, S.cur, S.engOpen,")
+rep("const vk = [S.tab, S.wiz.step, S.cur,", "const vk = [S.tab, S.wiz.step, S.wiz.pick, S.cur, S.engOpen,")
 rep("$('#backbtn').hidden = !(S.ready && S.cur &&", "$('#backbtn').hidden = !(S.ready && (S.cur || S.engOpen) &&")
 rep("&& !S.cur && location.hash !== '#welcome');", "&& !S.cur && !S.engOpen && location.hash !== '#welcome');")
 rep("  /* ---------- 이벤트 ---------- */", open('src/challenge.js',encoding='utf-8').read() + "  /* ---------- 이벤트 ---------- */")
@@ -201,6 +204,7 @@ css+='''<style>.sech{display:flex;align-items:baseline;justify-content:center;ga
 .efr.wait{color:var(--muted);font-size:13px}.efines>.efine:first-child{border-top:0}
 .eft .sum{margin-left:auto;font-size:13px;color:var(--accent)}.efr .pay{flex:none;width:72px;text-align:center;font:inherit;font-size:12px;font-weight:600;padding:5px 0;border-radius:8px;border:1px solid var(--line);color:var(--muted);background:var(--surface)}.efr .pay[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
 .egoal .flab,.field .flab{margin:12px 0 8px;font-size:13px;font-weight:600;color:var(--muted);text-align:center}.egoal .fopts,.field .fopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.egoal .fopts button,.field .fopts button{height:42px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);font-size:14px;font-weight:600}.egoal .fopts button[aria-pressed="true"],.field .fopts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.egoal .in{text-align:center}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.picks button{height:110px;border-radius:16px;background:var(--surface);border:1.5px solid var(--line);font-size:18px;font-weight:700}.picks button:active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.wiznew{display:block;margin:16px auto 0}
 .ecolor{justify-content:center}.ecolor .sw:disabled{opacity:.18}
 .etop{display:flex;align-items:center;justify-content:space-between;gap:12px}.etop .btn{flex:none;width:auto;min-width:120px}.etimer .lab,.etimer .note{color:var(--muted);font-size:12px}#engClock{font-size:32px;font-weight:700}.etimer.on #engClock{color:var(--accent)}.etimer .ememo{margin:12px 0 8px}
 .emon{text-align:center;font-size:15px;font-weight:700;margin:16px 0 10px}.ecal .cal+.cal{margin-top:3px}.ecal .day.out{opacity:.4}

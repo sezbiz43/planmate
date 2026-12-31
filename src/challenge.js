@@ -270,22 +270,52 @@
     if (E.code) return;
     await updProfile({ eng: genCode() }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); schedule();
   }
-  async function engJoin() {
-    const el = $('#eCode'), code = normCode(el && el.value);
-    if (code.length !== 16) { toast('코드 16자리를 확인해주세요'); return; }
-    if (E.busy) return; E.busy = true;
+  // 코드로 들어갈 수 있는 방인지 확인
+  async function engCheck(code) {
+    if (code.length !== 16) { toast('코드 16자리를 확인해주세요'); return false; }
     try {
       const r = await roomOf(code); let others = 0, mine = false;
       for (const x of (await roomDocs(r.rid).get()).docs.map(d => d.data())) {
         if (x.id !== 'eng' || !(await dec(r.key, x))) continue;
         if (x.uid === S.me) mine = true; else others++;
       }
-      if (!others && !mine) toast('이 코드의 챌린지를 찾지 못했어요');
-      else if (!mine && others >= ENG.size) toast(`이미 ${ENG.size}명이 모두 들어온 방이에요`);
-      else { E.joining = false; await updProfile({ eng: code }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); }
-    } catch (e) { toast('인터넷 연결을 확인해주세요'); }
+      if (!others && !mine) { toast('이 코드의 챌린지를 찾지 못했어요'); return false; }
+      if (!mine && others >= ENG.size) { toast(`이미 ${ENG.size}명이 모두 들어온 방이에요`); return false; }
+      return true;
+    } catch (e) { toast('인터넷 연결을 확인해주세요'); return false; }
+  }
+  async function engJoin() {
+    const el = $('#eCode'), code = normCode(el && el.value);
+    if (E.busy) return; E.busy = true;
+    if (await engCheck(code)) { E.joining = false; await updProfile({ eng: code }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); }
     E.busy = false; schedule();
   }
+
+  /* ---------- 가입: 챌린지 선택 ---------- */
+  function wiz2() {
+    if (S.wiz.pick === 'money') return wizGoal();
+    if (S.wiz.pick === 'eng') return `<section class="card wiz"><h2 style="margin-bottom:18px">영어 챌린지</h2>
+      <div class="field"><label for="eCode">초대 코드</label><input class="in codein" id="eCode" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
+      <div class="btns" style="margin-top:12px"><button class="btn line" data-act="wizBack">이전</button><button class="btn" data-act="wizEngJoin">입장</button></div>
+      <button class="linkbtn wiznew" data-act="wizEngNew">챌린지 방 만들기</button></section>`;
+    return `<section class="card wiz"><h2 style="margin-bottom:18px">챌린지 선택</h2>
+      <div class="picks"><button data-act="wizPick" data-v="money">금융</button><button data-act="wizPick" data-v="eng">영어</button></div>
+      <div class="btns" style="margin-top:16px"><button class="btn line" data-act="wizBack">이전</button></div></section>`;
+  }
+  async function wizEng(make) {
+    if (location.hash === '#tour') { toast('체험 모드에서는 입장할 수 없어요'); return; }
+    const el = $('#eCode'), code = make ? genCode() : normCode(el && el.value);
+    if (E.busy) return; E.busy = true;
+    if (make || await engCheck(code)) {
+      if (document.activeElement) document.activeElement.blur();
+      const W = S.wiz, prof = { nick: (W.nick || '').trim() || S.myName || '나', color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now(), eng: code };
+      if (W.avatar) prof.avatar = W.avatar;
+      S.engOpen = true; E.tab = 'cal'; window.scrollTo(0, 0);
+      try { await S.db.doc(`data/users/${S.me}/profile`).set(prof); } catch (e) { S.engOpen = false; wfail(e); }
+    }
+    E.busy = false; schedule();
+  }
+
   function engDel() {
     askTyped('챌린지에서 나갈까요? 내 공부 기록도 지워져요', '삭제할게요', '나가기', async () => {
       const room = E.room; S.engOpen = false; E.tab = 'cal';
@@ -303,6 +333,9 @@
       case 'engJoinOpen': E.joining = true; schedule(); setTimeout(() => { const i = $('#eCode'); i && i.focus(); }, 80); break;
       case 'engJoinClose': E.joining = false; schedule(); break;
       case 'engJoin': engJoin(); break;
+      case 'wizPick': S.wiz.pick = t.dataset.v; window.scrollTo(0, 0); schedule(); break;
+      case 'wizEngJoin': wizEng(false); break;
+      case 'wizEngNew': wizEng(true); break;
       case 'engDel': engDel(); break;
       case 'engDay': engDay(t.dataset.date); break;
       case 'engStart': engStart(); break;
