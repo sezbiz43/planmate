@@ -216,7 +216,7 @@
         <div class="note">${m.exam ? `${esc(m.exam)} ${esc(m.goal)}` : ''}${m.day ? ` · ${examDay(m)}` : ''}</div></div>
       <section class="card" style="text-align:center"><div class="flab" style="margin-top:0">초대 코드 · ${ids.length}/${ENG.size}명</div>
         <div class="codebox">${fmtCode(E.code)}</div><button class="btn ghost wide" data-act="engCopy">코드 복사</button></section>
-      <div class="mylist">${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('engDel', '이 방 나가기')}</div>`;
+      <div class="mylist"><label class="myrow myday"><span>시험 날짜</span><input type="date" id="eDateMe" value="${esc(m.day || '')}"></label>${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('engDel', '이 방 나가기')}</div>`;
   }
   function engStat(ids, col) {
     const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
@@ -366,4 +366,8 @@
     if (e.target.id === 'eMemo') E.draft = e.target.value;
     if (e.target.id === 'eGoal') E.tmpGoal = e.target.value;
     if (e.target.id === 'eDate') E.tmpDay = e.target.value; });
+  // 내 정보의 시험 날짜는 고르는 즉시 저장 (연도를 직접 치는 중인 값은 건너뜀)
+  document.addEventListener('change', e => { const v = e.target.value;
+    if (e.target.id !== 'eDateMe' || (v && v < '2026-01-01') || !myEng() || v === (myEng().day || '')) return;
+    engSave({ day: v }); toast('저장했어요'); });
 
