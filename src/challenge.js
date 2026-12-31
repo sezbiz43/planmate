@@ -31,6 +31,26 @@
     });
   }
   const myEng = () => E.members[S.me];
+  // 방 만들기는 방장 전용 링크(?host=)로 접속한 사람만. 코드에는 키의 해시만 둠
+  const HOST_HASH = '9890020fab1c17228f5bf6ecd8c64c8705085c294d67da854ea0df6dd7bac77f';
+  let hostKey = '', isHost = false;
+  function canMake() {
+    let k = '';
+    try {
+      const q = new URLSearchParams(location.search).get('host');
+      if (q) localStorage.setItem('engHost', q);
+      k = q || localStorage.getItem('engHost') || '';
+    } catch (e) {}
+    const P = S.mine.profile; k = k || (P && P.engHost) || '';
+    if (k && k !== hostKey) {
+      hostKey = k;
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)).then(b => {
+        isHost = Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('') === HOST_HASH; schedule(); });
+    }
+    // 계정에 저장해 두면 다른 기기에서도 유지
+    if (isHost && P && P.engHost !== k) updProfile({ engHost: k });
+    return isHost;
+  }
   function engSave(patch) {
     const P = S.mine.profile; if (!E.room || !P) return;
     const cur = myEng() || { joined: Date.now(), exam: '', goal: '', c: '', run: 0, log: {}, memo: {} };
@@ -111,7 +131,7 @@
     }
     return `${head}${E.joining ? `<section class="card"><div class="field"><label for="eCode">초대 코드</label><input class="in codein" id="eCode" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
         <div class="btns" style="margin-top:12px"><button class="btn line" data-act="engJoinClose">취소</button><button class="btn" data-act="engJoin">입장</button></div></section>`
-      : '<div class="btns"><button class="btn" data-act="engNew">챌린지 방 만들기</button><button class="btn ghost" data-act="engJoinOpen">코드로 입장</button></div>'}`;
+      : `<div class="btns">${canMake() ? '<button class="btn" data-act="engNew">챌린지 방 만들기</button>' : ''}<button class="btn ghost" data-act="engJoinOpen">코드로 입장</button></div>`}`;
   }
   function roomsView() {
     return location.hash === '#tour' ? financeView() : financeView() + engHome();
@@ -263,7 +283,7 @@
 
   /* ---------- 방 만들기 · 입장 · 나가기 ---------- */
   async function engNew() {
-    if (E.code) return;
+    if (E.code || !canMake()) return;
     await updProfile({ eng: genCode() }); engWatch(); S.engOpen = true; window.scrollTo(0, 0); schedule();
   }
   // 코드로 들어갈 수 있는 방인지 확인
@@ -293,7 +313,7 @@
     if (S.wiz.pick === 'eng') return `<section class="card wiz"><h2 style="margin-bottom:18px">영어 챌린지</h2>
       <div class="field"><label for="eCode">초대 코드</label><input class="in codein" id="eCode" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
       <div class="btns" style="margin-top:12px"><button class="btn line" data-act="wizBack">이전</button><button class="btn" data-act="wizEngJoin">입장</button></div>
-      <button class="linkbtn wiznew" data-act="wizEngNew">챌린지 방 만들기</button></section>`;
+      ${canMake() ? '<button class="linkbtn wiznew" data-act="wizEngNew">챌린지 방 만들기</button>' : ''}</section>`;
     return `<section class="card wiz"><h2 style="margin-bottom:18px">챌린지 선택</h2>
       <div class="picks"><button data-act="wizPick" data-v="money">금융</button><button data-act="wizPick" data-v="eng">영어</button></div>
       <div class="btns" style="margin-top:16px"><button class="btn line" data-act="wizBack">이전</button></div></section>`;
@@ -301,7 +321,7 @@
   async function wizEng(make) {
     if (location.hash === '#tour') { toast('체험 모드에서는 입장할 수 없어요'); return; }
     const el = $('#eCode'), code = make ? genCode() : normCode(el && el.value);
-    if (E.busy) return; E.busy = true;
+    if (E.busy || (make && !canMake())) return; E.busy = true;
     if (make || await engCheck(code)) {
       if (document.activeElement) document.activeElement.blur();
       const W = S.wiz, prof = { nick: (W.nick || '').trim() || S.myName || '나', color: W.color || PALETTE[0], pays: [], favs: [], rooms: [], pacts: {}, createdAt: Date.now(), eng: code };
