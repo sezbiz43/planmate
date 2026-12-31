@@ -156,8 +156,8 @@
   function engPanel(ids, col) {
     const x = E.members[S.me], s = engStats(x);
     const others = ids.filter(u => u !== S.me).map(u => { const o = E.members[u], v = engStats(o);
-      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}${examParts(o).join('')}</span>
-        <span class="tm num ${v.done ? 'ok' : ''}">${v.done ? '✓ ' : ''}${hmm(v.today)}</span><span class="wk num">${weekText(v)}</span></div>`; }).join('');
+      return `<div class="emate">${person(o, col[u], 24)}<span class="nm">${esc(o.nick || '친구')}${running(o) ? '<i class="live" style="background:' + col[u] + '" aria-label="공부 중"></i>' : ''}</span>
+        <span class="tm num ${v.done ? 'ok' : ''}">${v.done ? '✓ ' : ''}${hmm(v.today)}</span><span class="wk num">${weekText(v)}</span>${o.exam || o.day ? examLine(o) : ''}</div>`; }).join('');
     return `<section class="card egp ${others ? '' : 'solo'}"><button class="eme" data-act="engEdit">${person(x, col[S.me], 44)}
         <span class="nm">${esc(x.nick || '나')}</span>
         ${examLine(x)}
