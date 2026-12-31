@@ -153,6 +153,7 @@ rep('<div class="h">내 방 ${S.rooms.length}/3</div>', '<div class="sech"><h2>�
 rep("  function roomsView() {", "  function financeView() {")
 rep("if (!S.cur) return roomsView();", "if (!S.cur) return S.engOpen ? engView() : roomsView();")
 rep("if (S.rooms.length === 1) {", "if (S.rooms.length === 1 && !(S.mine.profile && S.mine.profile.eng)) {")
+rep("    $('#fab').hidden = true;\n", "    $('#fab').hidden = true;\n    if (S.engOpen) engTabs();\n")
 rep("    await loadRooms();\n", "    await loadRooms();\n    engWatch();\n")
 rep("const vk = [S.tab, S.wiz.step, S.cur,", "const vk = [S.tab, S.wiz.step, S.cur, S.engOpen,")
 rep("$('#backbtn').hidden = !(S.ready && S.cur &&", "$('#backbtn').hidden = !(S.ready && (S.cur || S.engOpen) &&")
@@ -195,6 +196,7 @@ css+='''<style>.sech{display:flex;align-items:baseline;justify-content:center;ga
 .ecal .day{min-height:60px}.ecal .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:2px 3px}.ecal .dots i{width:9px;height:9px;border-radius:50%}
 .efine{padding:10px 0;border-top:1px solid var(--line)}.eft{display:flex;gap:8px;align-items:baseline}.eft span{font-size:12px;color:var(--muted)}
 .efr{display:flex;align-items:center;gap:8px;padding-top:8px;font-size:14px}.efr i{width:9px;height:9px;border-radius:50%;flex:none}.efr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.efr .n{font-size:12px;color:var(--muted)}
+.eftog{display:flex;width:100%;justify-content:space-between;align-items:center;font-weight:700;padding:0;text-align:left}.eftog svg{transition:transform .2s}.eftog[aria-expanded="true"] svg{transform:rotate(180deg)}.eftog+.efine{margin-top:12px}
 .ecolor{justify-content:center}.ecolor .sw:disabled{opacity:.18}
 .etop{display:flex;align-items:center;justify-content:space-between;gap:12px}.etop .btn{flex:none;width:auto;min-width:120px}.etimer .lab,.etimer .note{color:var(--muted);font-size:12px}#engClock{font-size:32px;font-weight:700}.etimer.on #engClock{color:var(--accent)}.etimer .ememo{margin:12px 0 8px}
 .emon{text-align:center;font-size:15px;font-weight:700;margin:16px 0 10px}.ecal .cal+.cal{margin-top:3px}.ecal .day.out{opacity:.4}
