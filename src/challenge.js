@@ -6,7 +6,7 @@
     fine: 10000,       // 한 주에 5번을 못 채운 사람
     weeks: [['2027-01-04', '2027-01-10'], ['2027-01-11', '2027-01-17'], ['2027-01-18', '2027-01-24'], ['2027-01-25', '2027-01-31']] };
   const EXAMS = ['토익스피킹', '오픽'];
-  const E = { code: '', room: null, members: {}, ready: false, off: null, joining: false, tmpExam: null, tmpColor: null, draft: null, tmpGoal: null, busy: false, tab: 'cal', fineOpen: false };
+  const E = { code: '', room: null, members: {}, ready: false, off: null, joining: false, tmpExam: null, tmpColor: null, draft: null, tmpGoal: null, busy: false, tab: 'cal', fineOpen: false, stat: 'week' };
 
   function engWatch() {
     const code = normCode(S.mine.profile && S.mine.profile.eng);
@@ -186,7 +186,7 @@
   }
   function engTabs() {
     $('#tabbar').hidden = false;
-    $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'stat').map(([k, l]) =>
+    $('#tabs').innerHTML = TABS.map(([k, l]) =>
       `<button data-act="engTab" data-tab="${k}" ${E.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
   }
   const examFields = (m, exam) => `<div class="flab">시험</div>
@@ -212,11 +212,29 @@
         <div class="codebox">${fmtCode(E.code)}</div><button class="btn ghost wide" data-act="engCopy">코드 복사</button></section>
       <div class="mylist">${WEB.hasGoogle() ? '' : row('myCode', '내 코드 확인하기') + row('linkGoogle', 'Google 계정 연결')}${row('engDel', '이 방 나가기')}</div>`;
   }
+  function engStat(ids, col) {
+    const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+    const data = {};
+    for (const u of ids) { const x = E.members[u];
+      data[u] = ENG.weeks.map(([a, b]) => { const days = new Set(Object.keys(x.log || {})); if (x.run) days.add(ymdOf(new Date(x.run)));
+        const list = [...days].filter(d => between(d, a, b));
+        return { sec: list.reduce((t, d) => t + daySec(x, d), 0), n: list.filter(d => certified(x, d)).length }; }); }
+    const max = Math.max(1, ...ids.flatMap(u => data[u].map(w => w.sec)));
+    const name = u => esc(E.members[u].nick || '친구');
+    const line = (label, u, w) => `<div class="es"><span class="nm">${label}</span><div class="bar"><i style="width:${w.sec / max * 100}%;background:${col[u]}"></i></div>
+      <span class="v num">${w.sec ? hmm(w.sec) : '-'}</span><span class="c num ${w.n >= ENG.perWeek ? 'ok' : ''}">${w.n}/${ENG.perWeek}</span></div>`;
+    const seg = `<div class="seg" style="margin-bottom:12px">${[['week', '주차별'], ['member', '멤버별']].map(([v, l]) => `<button data-act="engStatMode" data-v="${v}" aria-pressed="${E.stat === v}">${l}</button>`).join('')}</div>`;
+    const cards = E.stat === 'week'
+      ? ENG.weeks.map(([a, b], i) => `<div class="cat"><div class="n"><span>${i + 1}주차</span><small class="num">${md(a)} ~ ${md(b)}</small></div>${ids.map(u => line(name(u), u, data[u][i])).join('')}</div>`).join('')
+      : ids.map(u => `<div class="cat"><div class="n">${person(E.members[u], col[u], 28)}<span>${name(u)}</span><small class="num">총 ${hm(data[u].reduce((t, w) => t + w.sec, 0))}</small></div>${data[u].map((w, i) => line(`${i + 1}주차`, u, w)).join('')}</div>`).join('');
+    return `${seg}<section class="card" style="padding-block:6px">${cards}</section>`;
+  }
   function engView() {
     const m = myEng();
     if (!E.ready || !m) return '<div class="empty">불러오는 중</div>';
     const t = todayStr(), ids = engList(), col = engColors(), editing = !m.exam || !m.c;
     if (E.tab === 'me') return engMe(m, ids, col);
+    if (E.tab === 'stat') return engStat(ids, col);
     const exam = E.tmpExam || m.exam, taken = ids.filter(u => u !== S.me && E.members[u].c).map(u => col[u]);
     const pick = E.tmpColor || (taken.includes(m.c) ? '' : m.c);
     const md = memoDay(m);
@@ -289,6 +307,7 @@
       case 'engEdit': E.tab = 'me'; S.editProf = true; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
       case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; schedule(); break;
       case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
+      case 'engStatMode': E.stat = t.dataset.v; schedule(); break;
       case 'engFine': E.fineOpen = !E.fineOpen; schedule(); break;
       case 'engProfSave': { const m = myEng(), nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
           sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
