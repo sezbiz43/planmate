@@ -148,6 +148,17 @@ rep("  function closeDlg() {", """  async function askLogout() {
   function closeDlg() {""")
 rep("      case 'linkGoogle': linkGoogle(); break;", "      case 'linkGoogle': linkGoogle(); break;\n      case 'account': askLogout(); break;\n      case 'logout': WEB.logout().then(() => location.reload()); break;")
 
+# 영어 챌린지: 방 목록을 금융/영어로 나눔
+rep('<div class="h">내 방 ${S.rooms.length}/3</div>', '<div class="sech"><h2>금융 챌린지</h2><span class="num">${S.rooms.length}/3</span></div>')
+rep("  function roomsView() {", "  function financeView() {")
+rep("if (!S.cur) return roomsView();", "if (!S.cur) return S.engOpen ? engView() : roomsView();")
+rep("if (S.rooms.length === 1) {", "if (S.rooms.length === 1 && !(S.mine.profile && S.mine.profile.eng)) {")
+rep("    await loadRooms();\n", "    await loadRooms();\n    engWatch();\n")
+rep("const vk = [S.tab, S.wiz.step, S.cur,", "const vk = [S.tab, S.wiz.step, S.cur, S.engOpen,")
+rep("$('#backbtn').hidden = !(S.ready && S.cur &&", "$('#backbtn').hidden = !(S.ready && (S.cur || S.engOpen) &&")
+rep("&& !S.cur && location.hash !== '#welcome');", "&& !S.cur && !S.engOpen && location.hash !== '#welcome');")
+rep("  /* ---------- 이벤트 ---------- */", open('src/challenge.js',encoding='utf-8').read() + "  /* ---------- 이벤트 ---------- */")
+
 head='''<!doctype html>
 <html lang="ko">
 <head>
@@ -173,6 +184,12 @@ libs='''<script src="vendor/firebase-app-compat.js"></script>
 '''
 tail="<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});</script>\n</body>\n</html>\n"
 css='<style>.mebtn{margin-left:auto;flex:none;width:36px;height:36px;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:10px;color:var(--muted)}.mebtn[hidden]{display:none}.mebtn:active{background:var(--line)}</style>\n'
+css+='''<style>.sech{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:6px 0}.sech h2{margin:0;font-size:17px}.sech span{color:var(--muted);font-size:13px}.btns+.sech{margin-top:28px}
+.ehead{text-align:center;margin-bottom:12px}.ehead h2{margin:0;font-size:20px}.ehead span{color:var(--muted);font-size:13px}
+.etimer{text-align:center}.etimer .lab{color:var(--muted);font-size:13px}#engClock{font-size:44px;font-weight:700;margin:4px 0 12px}.etimer.on #engClock{color:var(--accent)}.etimer .note{margin-top:8px}
+.ememo{display:flex;gap:8px}.ememo .in{flex:1;min-width:0}.ememo .btn{flex:none;width:auto}
+button.ego{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left}
+.erow{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.erow:last-child{border-bottom:0}.erow .mid{flex:1;min-width:0}.erow .t{font-weight:600}.erow .t em{font-style:normal;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 7px;margin-left:6px}.erow .s{font-size:12px;color:var(--muted)}.erow .em{font-size:13px;margin-top:2px;overflow-wrap:anywhere}.erow .rt{text-align:right;flex:none}.erow .rt b{display:block}.erow .rt b.ok{color:var(--accent)}.erow .rt span{font-size:12px;color:var(--muted)}</style>\n'''
 open('site/index.html','w',encoding='utf-8').write(head+body[:i]+css+libs+body[i:]+tail)
 import shutil
 shutil.copy('src/adapter.js','site/adapter.js')
