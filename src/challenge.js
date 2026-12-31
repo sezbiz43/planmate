@@ -103,34 +103,77 @@
   function roomsView() {
     return location.hash === '#tour' ? financeView() : financeView() + engHome();
   }
+  // 같은 색을 고른 사람이 있으면 달력에서 구분되게 다른 색을 씀
+  function engColors(ids) {
+    const used = [], out = {};
+    for (const u of ids) { let c = okColor(E.members[u].color) || PALETTE[0]; if (used.includes(c)) c = PALETTE.find(x => !used.includes(x)) || c; used.push(c); out[u] = c; }
+    return out;
+  }
+  const hmm = s => `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}`;
+  function engPanel(ids, col) {
+    const before = todayStr() < ENG.from;
+    return `<section class="card egp">${ids.map(u => { const x = E.members[u], s = engStats(x), mine = u === S.me;
+      const inner = `${avatarOf({ nick: x.nick || '친구', avatar: x.avatar }, col[u], 32)}
+        <span class="nm">${esc(x.nick || '친구')}</span>
+        <span class="gl">${x.exam ? `${x.exam === '토익스피킹' ? '토스' : esc(x.exam)} ${esc(x.goal)}` : '&nbsp;'}</span>
+        <b class="num ${s.today >= ENG.min ? 'ok' : ''}">${s.today >= ENG.min ? '✓ ' : ''}${hm(s.today)}</b>
+        <span class="bar"><i style="width:${Math.min(100, s.week / ENG.perWeek * 100)}%;background:${col[u]}"></i></span>
+        <span class="wk num">${s.weekNo ? `${s.week}/${ENG.perWeek}` : before ? '1/4 시작' : `${s.count}일`}</span>
+        ${x.run ? '<em>공부 중</em>' : ''}`;
+      return mine ? `<button class="ecol" data-act="engEdit">${inner}</button>` : `<div class="ecol">${inner}</div>`; }).join('')}</section>`;
+  }
+  function engCal(ids, col) {
+    const today = todayStr(), ym = ENG.from.slice(0, 7), N = nweeks(ym), off = (new Date(ym + '-01T00:00:00').getDay() + 6) % 7;
+    let rows = '';
+    for (let w = 1; w <= N; w++) {
+      const [a, b] = wRange(ym, w); let cells = '', len = 0;
+      if (w === 1) for (let i = 0; i < off; i++) { cells += '<div class="day blank"></div>'; len++; }
+      for (let d = a; d <= b; d++) {
+        const ds = `${ym}-${pad(d)}`;
+        const chips = ids.map(u => { const x = E.members[u], v = daySec(x, ds);
+          if (!v && !(x.run && ymdOf(new Date(x.run)) === ds) && !(x.memo || {})[ds]) return '';
+          return v >= ENG.min ? `<span class="chip" style="background:${col[u]};color:${inkOn(col[u])}">${hmm(v)}</span>`
+            : `<span class="chip low" style="border-color:${col[u]}">${hmm(v)}</span>`; }).join('');
+        cells += `<button class="day ${ds === today ? 'today' : ''} ${between(ds, ENG.from, ENG.to) ? '' : 'out'}" data-act="engDay" data-date="${ds}" aria-label="1월 ${d}일"><span class="dn">${d}</span>${chips}</button>`; len++;
+      }
+      for (; len < 7; len++) cells += '<div class="day blank"></div>';
+      rows += `<div class="cal">${cells}</div>`;
+    }
+    return `<div class="emon num">${+ym.slice(0, 4)}년 ${+ym.slice(5)}월</div>
+      <section class="card calcard ecal"><div class="dow">${DOWM.map(d => `<span>${d}</span>`).join('')}</div>${rows}</section>`;
+  }
+  function engDay(ds) {
+    const ids = engList(), col = engColors(ids);
+    const rows = ids.map(u => { const x = E.members[u], v = daySec(x, ds), memo = (x.memo || {})[ds] || '';
+      if (!v && !memo) return '';
+      return `<div class="erow">${avatarOf({ nick: x.nick || '친구', avatar: x.avatar }, col[u], 36)}
+        <div class="mid"><div class="t">${esc(x.nick || '친구')}</div>${memo ? `<div class="em">${esc(memo)}</div>` : ''}</div>
+        <div class="rt num"><b class="${v >= ENG.min ? 'ok' : ''}">${v >= ENG.min ? '✓ ' : ''}${hm(v)}</b></div></div>`; }).join('');
+    S.dlg = () => {};
+    $('#dlg').innerHTML = `<div class="scrim enter" data-act="dlgNo"><div class="sheet fsheet" role="dialog" aria-modal="true" aria-label="${dateLabel(ds)}">
+      <div class="fhead"><h2>${dateLabel(ds)}</h2><button data-act="fclose" aria-label="닫기">×</button></div>
+      ${rows || '<div class="empty" style="padding:18px">이 날은 기록이 없어요</div>'}</div></div>`;
+  }
   function engView() {
     const m = myEng();
     if (!E.ready || !m) return '<div class="empty">불러오는 중</div>';
-    const t = todayStr(), ids = engList(), editing = E.edit || !m.exam;
+    const t = todayStr(), ids = engList(), col = engColors(ids), editing = E.edit || !m.exam;
     const exam = E.tmpExam || m.exam;
-    const before = t < ENG.from;
     const goal = editing ? `<section class="card">
         <div class="flab">시험</div>
         <div class="fopts">${EXAMS.map(x => `<button data-act="engExam" data-v="${x}" aria-pressed="${exam === x}">${x}</button>`).join('')}</div>
         <div class="flab">목표 점수</div>
         <input class="in" id="eGoal" maxlength="10" autocomplete="off" aria-label="목표 점수" placeholder="${exam === '오픽' ? 'IH' : '140'}" value="${esc(m.goal || '')}">
-        <button class="btn wide" data-act="engGoal" style="margin-top:12px">저장</button></section>`
-      : `<button class="card ego" data-act="engEdit"><span>${esc(m.exam)} <b>${esc(m.goal)}</b></span><span class="chev" aria-hidden="true">›</span></button>`;
-    const rows = ids.map(u => { const x = E.members[u], s = engStats(x);
-      return `<div class="erow">${engAv(x, 36)}
-        <div class="mid"><div class="t">${esc(x.nick || '친구')}${x.run ? '<em>공부 중</em>' : ''}</div>
-          <div class="s num">${x.exam ? `${esc(x.exam)} ${esc(x.goal)} · ` : ''}총 ${hm(s.total)}</div>${(x.memo || {})[t] ? `<div class="em">${esc(x.memo[t])}</div>` : ''}</div>
-        <div class="rt num"><b class="${s.today >= ENG.min ? 'ok' : ''}">${s.today >= ENG.min ? '✓ ' : ''}${hm(s.today)}</b><span>${s.weekNo ? `이번 주 ${s.week}/${ENG.perWeek}` : before ? '1/4 시작' : `${s.count}일 인증`}</span></div></div>`; }).join('');
+        <button class="btn wide" data-act="engGoal" style="margin-top:12px">저장</button></section>` : '';
     return `<div class="ehead"><h2>${ENG.name}</h2><span class="num">1/4 ~ 1/31 · ${dday()}</span></div>
-      <section class="card etimer ${m.run ? 'on' : ''}">
-        <div class="lab">오늘 공부 시간</div>
-        <div class="num" id="engClock">${clock(daySec(m, t))}</div>
-        <button class="btn wide" data-act="${m.run ? 'engStop' : 'engStart'}">${m.run ? '종료' : '공부 시작'}</button>
-        <div class="note">하루 합계 1시간 이상이면 인증</div></section>
-      <section class="card"><div class="flab" style="margin-top:0">오늘 내가 한 공부</div>
-        <div class="ememo"><input class="in" id="eMemo" maxlength="60" autocomplete="off" aria-label="오늘 내가 한 공부" placeholder="예: 21회 모의고사" value="${esc(E.draft != null ? E.draft : (m.memo || {})[t] || '')}"><button class="btn ghost" data-act="engMemo">저장</button></div></section>
       ${goal}
-      <section class="card elist">${rows}</section>
+      ${engPanel(ids, col)}
+      <section class="card etimer ${m.run ? 'on' : ''}">
+        <div class="etop"><div><div class="lab">오늘 공부 시간</div><div class="num" id="engClock">${clock(daySec(m, t))}</div></div>
+          <button class="btn" data-act="${m.run ? 'engStop' : 'engStart'}">${m.run ? '종료' : '공부 시작'}</button></div>
+        <div class="ememo"><input class="in" id="eMemo" maxlength="60" autocomplete="off" aria-label="오늘 내가 한 공부" placeholder="오늘 내가 한 공부 (예: 21회 모의고사)" value="${esc(E.draft != null ? E.draft : (m.memo || {})[t] || '')}"><button class="btn ghost" data-act="engMemo">저장</button></div>
+        <div class="note">하루 합계 1시간 이상이면 인증</div></section>
+      ${engCal(ids, col)}
       ${ids.length < ENG.size ? `<section class="card" style="text-align:center"><div class="flab" style="margin-top:0">초대 코드 · ${ids.length}/${ENG.size}명</div>
         <div class="codebox">${fmtCode(E.code)}</div><button class="btn ghost wide" data-act="engCopy">코드 복사</button></section>` : ''}`;
   }
@@ -174,6 +217,7 @@
       case 'engJoinClose': E.joining = false; schedule(); break;
       case 'engJoin': engJoin(); break;
       case 'engDel': engDel(); break;
+      case 'engDay': engDay(t.dataset.date); break;
       case 'engStart': engStart(); break;
       case 'engStop': engStop(); break;
       case 'engExam': { const i = $('#eGoal'), v = i ? i.value : ''; E.tmpExam = t.dataset.v; E.edit = true;
@@ -181,7 +225,7 @@
         if (i) { i.placeholder = t.dataset.v === '오픽' ? 'IH' : '140'; i.value = v; } break; }
       case 'engMemo': { const i = $('#eMemo'), m = myEng(); if (!i || !m) break;
         const text = i.value.trim(); E.draft = null; i.blur(); engSave({ memo: { ...(m.memo || {}), [todayStr()]: text } }); toast('저장했어요'); break; }
-      case 'engEdit': E.edit = true; E.tmpExam = null; schedule(); break;
+      case 'engEdit': E.edit = !E.edit; E.tmpExam = null; window.scrollTo(0, 0); schedule(); break;
       case 'engGoal': { const m = myEng(), exam = E.tmpExam || (m && m.exam), goal = ($('#eGoal').value || '').trim();
         if (!exam) { toast('시험을 골라주세요'); break; } if (!goal) { toast('목표 점수를 입력해주세요'); break; }
         E.edit = false; E.tmpExam = null; t.blur(); engSave({ exam, goal }); break; }
