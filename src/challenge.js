@@ -157,18 +157,22 @@
     return `<div class="emon num">${+ym.slice(0, 4)}년 ${+ym.slice(5)}월</div>
       <section class="card calcard ecal"><div class="dow">${DOWM.map(d => `<span>${d}</span>`).join('')}</div>${rows}</section>`;
   }
-  // 집계가 끝난 주만, 최근 주부터
-  function engFines(ids, col) {
-    const cards = ENG.weeks.map(([a, b], i) => {
-      if (Date.now() < cutoff(i)) return '';
+  // 한 주의 벌금 내용. 집계 전이면 집계 시각을 보여줌
+  function fineBlock(i, ids, col) {
+    const [a, b] = ENG.weeks[i], md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, at = new Date(cutoff(i));
+    let body = `<div class="efr wait">${at.getMonth() + 1}/${at.getDate()} 0시 5분 집계</div>`;
+    if (Date.now() >= cutoff(i)) {
       const late = ids.filter(u => ymdOf(new Date(E.members[u].joined || 0)) <= b).map(u => {
         const days = Object.keys(E.members[u].log || {}).concat(E.members[u].run ? [ymdOf(new Date(E.members[u].run))] : []);
         return { u, n: [...new Set(days)].filter(d => between(d, a, b) && certified(E.members[u], d)).length };
       }).filter(x => x.n < ENG.perWeek);
-      const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-      return `<div class="efine"><div class="eft"><b>${i + 1}주차</b><span class="num">${md(a)} ~ ${md(b)}</span></div>
-        ${late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b></div>`).join('') : '<div class="efr">벌금 없음</div>'}</div>`;
-    }).reverse().join('');
+      body = late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b></div>`).join('') : '<div class="efr">벌금 없음</div>';
+    }
+    return `<div class="efine"><div class="eft"><b>${i + 1}주차</b><span class="num">${md(a)} ~ ${md(b)}</span></div>${body}</div>`;
+  }
+  // 달력 탭: 집계가 끝난 주만, 최근 주부터
+  function engFines(ids, col) {
+    const cards = ENG.weeks.map((w, i) => Date.now() < cutoff(i) ? '' : fineBlock(i, ids, col)).reverse().join('');
     return `<section class="card efines"><button class="eftog" data-act="engFine" aria-expanded="${E.fineOpen}"><span>벌금 집계 현황</span>${svgI('<path d="M6 9l6 6 6-6"/>', 18)}</button>
       ${E.fineOpen ? cards || '<div class="efr efine">1/11 0시 5분에 첫 집계</div>' : ''}</section>`;
   }
@@ -223,11 +227,12 @@
     const name = u => esc(E.members[u].nick || '친구');
     const line = (label, u, w) => `<div class="es"><span class="nm">${label}</span><div class="bar"><i style="width:${w.sec / max * 100}%;background:${col[u]}"></i></div>
       <span class="v num">${w.sec ? hmm(w.sec) : '-'}</span><span class="c num ${w.n >= ENG.perWeek ? 'ok' : ''}">${w.n}/${ENG.perWeek}</span></div>`;
-    const seg = `<div class="seg" style="margin-bottom:12px">${[['week', '주차별'], ['member', '멤버별']].map(([v, l]) => `<button data-act="engStatMode" data-v="${v}" aria-pressed="${E.stat === v}">${l}</button>`).join('')}</div>`;
-    const cards = E.stat === 'week'
+    const seg = `<div class="seg" style="margin-bottom:12px">${[['week', '주차별'], ['member', '멤버별'], ['fine', '벌금 현황']].map(([v, l]) => `<button data-act="engStatMode" data-v="${v}" aria-pressed="${E.stat === v}">${l}</button>`).join('')}</div>`;
+    const cards = E.stat === 'fine' ? '' : E.stat === 'week'
       ? ENG.weeks.map(([a, b], i) => `<div class="cat"><div class="n"><span>${i + 1}주차</span><small class="num">${md(a)} ~ ${md(b)}</small></div>${ids.map(u => line(name(u), u, data[u][i])).join('')}</div>`).join('')
       : ids.map(u => `<div class="cat"><div class="n">${person(E.members[u], col[u], 28)}<span>${name(u)}</span><small class="num">총 ${hm(data[u].reduce((t, w) => t + w.sec, 0))}</small></div>${data[u].map((w, i) => line(`${i + 1}주차`, u, w)).join('')}</div>`).join('');
-    return `${seg}<section class="card" style="padding-block:6px">${cards}</section>`;
+    const fines = E.stat === 'fine' ? ENG.weeks.map((w, i) => fineBlock(i, ids, col)).join('') : '';
+    return `${seg}<section class="card ${fines ? 'efines' : ''}" style="padding-block:6px">${fines || cards}</section>`;
   }
   function engView() {
     const m = myEng();
