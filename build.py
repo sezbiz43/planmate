@@ -193,6 +193,8 @@ css+='''<style>.sech{display:flex;align-items:baseline;justify-content:center;ga
 .emate{display:grid;grid-template-columns:24px minmax(0,1fr) auto 30px;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}.emate:last-child{border-bottom:0}
 .emate .nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.emate .tm{font-size:12px}.emate .wk{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}.emate .live{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:4px;vertical-align:middle}
 .ecal .day{min-height:60px}.ecal .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:2px 3px}.ecal .dots i{width:9px;height:9px;border-radius:50%}
+.efine{padding:10px 0;border-top:1px solid var(--line)}.eft{display:flex;gap:8px;align-items:baseline}.eft span{font-size:12px;color:var(--muted)}
+.efr{display:flex;align-items:center;gap:8px;padding-top:8px;font-size:14px}.efr i{width:9px;height:9px;border-radius:50%;flex:none}.efr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.efr .n{font-size:12px;color:var(--muted)}
 .ecolor{justify-content:center}.ecolor .sw:disabled{opacity:.18}
 .etop{display:flex;align-items:center;justify-content:space-between;gap:12px}.etop .btn{flex:none;width:auto;min-width:120px}.etimer .lab,.etimer .note{color:var(--muted);font-size:12px}#engClock{font-size:32px;font-weight:700}.etimer.on #engClock{color:var(--accent)}.etimer .ememo{margin:12px 0 8px}
 .emon{text-align:center;font-size:15px;font-weight:700;margin:16px 0 10px}.ecal .cal+.cal{margin-top:3px}.ecal .day.out{opacity:.4}
