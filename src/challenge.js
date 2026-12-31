@@ -160,15 +160,19 @@
   // 한 주의 벌금 내용. 집계 전이면 집계 시각을 보여줌
   function fineBlock(i, ids, col) {
     const [a, b] = ENG.weeks[i], md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, at = new Date(cutoff(i));
-    let body = `<div class="efr wait">${at.getMonth() + 1}/${at.getDate()} 0시 5분 집계</div>`;
+    let sum = '', body = `<div class="efr wait">${at.getMonth() + 1}/${at.getDate()} 0시 5분 집계</div>`;
     if (Date.now() >= cutoff(i)) {
       const late = ids.filter(u => ymdOf(new Date(E.members[u].joined || 0)) <= b).map(u => {
         const days = Object.keys(E.members[u].log || {}).concat(E.members[u].run ? [ymdOf(new Date(E.members[u].run))] : []);
         return { u, n: [...new Set(days)].filter(d => between(d, a, b) && certified(E.members[u], d)).length };
       }).filter(x => x.n < ENG.perWeek);
-      body = late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b></div>`).join('') : '<div class="efr">벌금 없음</div>';
+      const paid = u => !!(E.members[u].paid || {})[i];
+      const state = u => u === S.me ? `<button class="pay" data-act="engPaid" data-w="${i}" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '납부 기록'}</button>`
+        : `<span class="pay" aria-pressed="${paid(u)}">${paid(u) ? '✓ 납부' : '미납'}</span>`;
+      if (late.length) sum = `<b class="sum num">모인 벌금 ${won(late.filter(x => paid(x.u)).length * ENG.fine)}</b>`;
+      body = late.length ? late.map(x => `<div class="efr"><i style="background:${col[x.u]}"></i><span class="nm">${esc(E.members[x.u].nick || '친구')}</span><span class="num n">${x.n}/${ENG.perWeek}</span><b class="num">${won(ENG.fine)}</b>${state(x.u)}</div>`).join('') : '<div class="efr">벌금 없음</div>';
     }
-    return `<div class="efine"><div class="eft"><b>${i + 1}주차</b><span class="num">${md(a)} ~ ${md(b)}</span></div>${body}</div>`;
+    return `<div class="efine"><div class="eft"><b>${i + 1}주차</b><span class="num">${md(a)} ~ ${md(b)}</span>${sum}</div>${body}</div>`;
   }
   // 달력 탭: 집계가 끝난 주만, 최근 주부터
   function engFines(ids, col) {
@@ -313,6 +317,9 @@
       case 'engCancel': S.editProf = false; S.tmpNick = S.tmpAv = E.tmpExam = E.tmpColor = E.tmpGoal = null; schedule(); break;
       case 'engTab': E.tab = t.dataset.tab; S.editProf = false; E.tmpExam = E.tmpColor = E.tmpGoal = null; window.scrollTo(0, 0); schedule(); break;
       case 'engStatMode': E.stat = t.dataset.v; schedule(); break;
+      case 'engPaid': { const m = myEng(); if (!m) break; const paid = { ...(m.paid || {}) }, w = t.dataset.w;
+        if (paid[w]) delete paid[w]; else paid[w] = Date.now();
+        engSave({ paid }); break; }
       case 'engFine': E.fineOpen = !E.fineOpen; schedule(); break;
       case 'engProfSave': { const m = myEng(), nick = ($('#sNick').value || '').trim(), goal = ($('#eGoal').value || '').trim(), exam = E.tmpExam || m.exam,
           sw = document.querySelector('.ecolor [aria-pressed="true"]:not(:disabled)'), c = sw ? sw.dataset.v : '';
